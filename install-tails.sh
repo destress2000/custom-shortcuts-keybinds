@@ -1,28 +1,61 @@
 #!/bin/bash
-echo "Installing keyd & Omarchy shortcuts for Tails..."
+set -e
+echo "Installing keyd & shortcuts for Tails OS..."
 
-sudo apt update && sudo apt install -y keyd
+# 1. Install build dependencies and tools needed for keyd
+sudo apt update
+sudo apt install -y build-essential git gsettings-desktop-schemas
+
+# 2. Install keyd from source (since Debian 12 / Tails doesn't have keyd in apt yet)
+if ! command -v keyd &> /dev/null; then
+    echo "Building and installing keyd from source..."
+    HOST="github.com"
+    git clone "https://${HOST}/rvaiya/keyd.git" /tmp/keyd
+    cd /tmp/keyd
+    make && sudo make install
+    cd -
+    rm -rf /tmp/keyd
+fi
+
+# 3. Configure keyd
 sudo mkdir -p /etc/keyd
 sudo cp ./keyd-default.conf /etc/keyd/default.conf
 sudo sed -i 's/space = A-f3/space = A-f1/' /etc/keyd/default.conf
+
+# Enable and start keyd service
 sudo systemctl enable --now keyd
 sudo systemctl restart keyd
 
-gsettings set org.gnome.desktop.wm.keybindings close "['<Super>q']"
-gsettings set org.gnome.desktop.wm.keybindings toggle-fullscreen "['<Super>f']"
-gsettings set org.gnome.desktop.wm.keybindings switch-to-workspace-1 "['<Super>1']"
-gsettings set org.gnome.desktop.wm.keybindings switch-to-workspace-2 "['<Super>2']"
-gsettings set org.gnome.desktop.wm.keybindings switch-to-workspace-3 "['<Super>3']"
-gsettings set org.gnome.desktop.wm.keybindings switch-to-workspace-4 "['<Super>4']"
+# 4. Configure GNOME keybindings (Tails uses GNOME)
+echo "Configuring GNOME keybindings..."
+gsettings set org.gnome.desktop.wm.keybindings close "['<Super>q']" || true
+gsettings set org.gnome.desktop.wm.keybindings toggle-fullscreen "['<Super>f']" || true
+gsettings set org.gnome.desktop.wm.keybindings switch-to-workspace-1 "['<Super>1']" || true
+gsettings set org.gnome.desktop.wm.keybindings switch-to-workspace-2 "['<Super>2']" || true
+gsettings set org.gnome.desktop.wm.keybindings switch-to-workspace-3 "['<Super>3']" || true
+gsettings set org.gnome.desktop.wm.keybindings switch-to-workspace-4 "['<Super>4']" || true
 
-gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/']"
-gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/ name 'Terminal'
-gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/ command 'gnome-terminal'
-gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/ binding '<Super>Return'
+# Custom keybindings (Terminal & Tor Browser)
+gsettings set org.gnome.settings-daemon.plugins.media-keys custom-keybindings "[
+    '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/',
+    '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/'
+]" || true
 
-gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/ name 'Tor Browser'
-gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/ command 'tor-browser'
-gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/ binding '<Super>b'
+gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/ name 'Terminal' || true
+gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/ command 'gnome-terminal' || true
+gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/ binding '<Super>Return' || true
 
-gsettings set org.gnome.Terminal.Legacy.Keybindings:/org/gnome/terminal/legacy/keybindings/ paste '<Primary>v'
+gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/ name 'Tor Browser' || true
+gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/ command 'tor-browser' || true
+gsettings set org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/ binding '<Super>b' || true
+
+# Terminal paste shortcut (if terminal schema exists)
+if gsettings list-schemas | grep -q org.gnome.Terminal; then
+    gsettings set org.gnome.Terminal.Legacy.Keybindings:/org/gnome/terminal/legacy/keybindings/ paste '<Primary>v' 2>/dev/null || true
+fi
+
+echo "===================================================="
 echo "Done! Tails shortcuts active."
+echo "NOTE: Tails is a live OS. To keep these settings across reboots,"
+echo "save this folder inside your Persistent Storage."
+echo "===================================================="
